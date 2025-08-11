@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Cloud Letters — Word Builder</title>
+  <style>
+    :root {
+      --bg-sky: linear-gradient(180deg, #7dd3fc 0%, #a5f3fc 60%, #cffafe 100%);
+      --cloud: #ffffff;
+      --primary: #ff6b6b;
+      --accent: #fbbf24;
+      --accent-2: #34d399;
+      --accent-3: #60a5fa;
+      --ink: #0f172a;
+      --shadow: rgba(0,0,0,0.1);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin:0; padding:0; height:100%; background: var(--bg-sky); font-family: system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Ubuntu, Cantarell, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; color: var(--ink); }
+
+    .game {
+      min-height: 100dvh; display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:12px; padding:12px; overflow:hidden; position:relative;
+    }
+
+    header { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .title { font-weight:900; font-size: clamp(20px, 6vw, 32px); letter-spacing: 1px; color:#0b3b6e; text-shadow: 0 2px 0 rgba(255,255,255,0.6), 0 4px 8px var(--shadow); }
+
+    .btn { border:0; border-radius: 16px; padding:12px 16px; font-weight:800; font-size:16px; box-shadow:0 6px 0 rgba(0,0,0,0.15), 0 10px 20px var(--shadow); cursor:pointer; transform: translateY(0); transition: transform 120ms ease, box-shadow 120ms ease, opacity 160ms ease; }
+    .btn:active { transform: translateY(2px); box-shadow:0 4px 0 rgba(0,0,0,0.2), 0 6px 12px var(--shadow); }
+    .btn-primary { background: var(--primary); color:#fff; }
+    .btn-ghost { background: rgba(255,255,255,0.8); color:#0b3b6e; }
+
+    /* Floating area */
+    .sky { position:relative; flex:1 1 auto; width:100%; border-radius: 24px; overflow:hidden; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.5), 0 12px 30px var(--shadow); background: radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 60%);
+    }
+
+    /* Cloud letter tokens */
+    .cloud { position:absolute; padding: 10px 16px; border-radius: 999px; background: var(--cloud); display:flex; align-items:center; justify-content:center; gap:8px; box-shadow: 0 8px 0 rgba(0,0,0,0.08), 0 16px 24px var(--shadow), inset 0 0 0 2px rgba(0,0,0,0.04);
+      animation: floatY var(--dur,12s) ease-in-out infinite, driftX var(--dur2,18s) linear infinite; user-select:none; -webkit-user-select:none; touch-action: manipulation;
+    }
+    .cloud .letter { font-weight:900; font-size: clamp(22px, 8vw, 40px); line-height:1; color:#0b3b6e; text-shadow: 0 2px 0 rgba(0,0,0,0.06); min-width: 1ch; text-transform: uppercase; }
+    .cloud::before, .cloud::after { content:""; position:absolute; border-radius:999px; background: var(--cloud); z-index:-1; }
+    .cloud::before { width: 60%; height: 70%; left:-18%; top:20%; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.04); }
+    .cloud::after { width: 50%; height: 60%; right:-15%; top:15%; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.04); }
+    .cloud.used { opacity:0.45; transform: scale(0.95); pointer-events:none; }
+    .cloud.bad { animation: shake 250ms ease; background:#fee2e2; }
+
+    @keyframes floatY { 0%,100%{ transform: translateY(0); } 50%{ transform: translateY(-18px); } }
+    @keyframes driftX { 0%{ left: -20%; } 100%{ left: 120%; } }
+    @keyframes shake { 0%{ transform: translateX(0); } 25%{ transform: translateX(-6px); } 50%{ transform: translateX(6px); } 75%{ transform: translateX(-4px); } 100%{ transform: translateX(0); } }
+
+    /* Target area */
+    .target { width:100%; display:flex; flex-direction:column; align-items:center; gap:10px; padding: 10px 10px 2px; }
+    .slots { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+    .slot { width: clamp(36px, 10vw, 60px); height: clamp(48px, 12vw, 72px); border-radius: 14px; background: rgba(255,255,255,0.9); box-shadow: inset 0 -6px 0 rgba(0,0,0,0.05), 0 6px 0 rgba(0,0,0,0.12); display:grid; place-items:center; position:relative; font-weight:900; font-size: clamp(20px, 7vw, 36px); color:#0b3b6e; }
+    .slot::after { content:""; position:absolute; inset:0; border-radius:14px; border:2px dashed rgba(14, 71, 116, 0.2); pointer-events:none; }
+    .ghost { font-size: clamp(16px, 5vw, 24px); letter-spacing: 4px; color: rgba(14,71,116,0.35); font-weight:800; text-transform: uppercase; user-select:none; }
+
+    .controls { display:flex; gap:8px; }
+
+    .toast { position:fixed; left:50%; transform: translateX(-50%); bottom: 92px; background:#0ea5e9; color:white; padding:10px 14px; border-radius: 12px; font-weight:700; box-shadow: 0 10px 20px var(--shadow); opacity:0; pointer-events:none; transition: opacity 200ms ease; }
+    .toast.show { opacity:1; }
+
+    /* Confetti */
+    .confetti { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
+    .confetti i { position:absolute; width:10px; height:14px; background: var(--accent); transform: rotate(15deg); animation: fall linear forwards; }
+    .confetti i:nth-child(3n){ background: var(--accent-2); }
+    .confetti i:nth-child(5n){ background: var(--accent-3); }
+    @keyframes fall { to { transform: translateY(110vh) rotate(360deg); opacity:0.8; } }
+
+    /* Accessibility helpers */
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+  </style>
+</head>
+<body>
+  <div class="game" role="application" aria-label="Cloud Letters Word Builder">
+    <header>
+      <div class="title" aria-hidden="true">☁️ Cloud Letters</div>
+      <div class="controls">
+        <button class="btn btn-ghost" id="btn-reset" aria-label="Reset word">Reset</button>
+        <button class="btn btn-primary" id="btn-next" aria-label="Next word">Next</button>
+      </div>
+    </header>
+
+    <main class="sky" id="sky" aria-live="polite"></main>
+
+    <section class="target" aria-label="Build the word">
+      <div id="ghostWord" class="ghost" aria-hidden="true"></div>
+      <div class="slots" id="slots" role="list"></div>
+      <div class="sr-only" id="live" aria-live="assertive"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="confetti" id="confetti"></div>
+
+  <script>
+    // --- Config ---
+    const WORDS = [
+      "cat","sun","bird","tree","chair","smile","happy","train","plane","heart",
+      "cloud","pizza","magic","zebra","tiger","piano","robot","juice","grape","lemon",
+      "puzzle","rocket","circle","square","triangle","yellow","purple","letter","school"
+    ];
+    const MAX_CLOUDS = 14;       // total floating tokens
+    const DISTRACTOR_RATIO = 0.5;// 50% distractors vs needed letters
+
+    let targetWord = "";
+    let filled = [];
+
+    const elSky = document.getElementById('sky');
+    const elSlots = document.getElementById('slots');
+    const elGhost = document.getElementById('ghostWord');
+    const elToast = document.getElementById('toast');
+    const elConfetti = document.getElementById('confetti');
+    const elLive = document.getElementById('live');
+
+    const rand = (min, max) => Math.random() * (max - min) + min;
+    const sample = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    function pickWord() {
+      const prev = targetWord;
+      do { targetWord = sample(WORDS); } while (targetWord === prev);
+      targetWord = targetWord.toLowerCase();
+    }
+
+    function setupTarget() {
+      elSlots.innerHTML = '';
+      filled = Array(targetWord.length).fill('');
+      elGhost.textContent = targetWord;
+      for (let i = 0; i < targetWord.length; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'slot';
+        slot.setAttribute('role','listitem');
+        slot.setAttribute('aria-label', `Letter slot ${i+1}`);
+        slot.dataset.index = i;
+        elSlots.appendChild(slot);
+      }
+    }
+
+    function letterCounts(word){
+      const map = new Map();
+      for(const ch of word) map.set(ch, (map.get(ch)||0)+1);
+      return map;
+    }
+
+    function generateLetters(){
+      // ensure all required letters present with correct multiplicity
+      const req = letterCounts(targetWord);
+      const letters = [];
+      req.forEach((count, ch) => { for(let i=0;i<count;i++) letters.push(ch); });
+
+      // add distractors
+      const alphabet = 'abcdefghijklmnopqrstuvwxyz'.split('');
+      const distractorCount = Math.max(0, Math.min(MAX_CLOUDS - letters.length, Math.round(letters.length * DISTRACTOR_RATIO)));
+      while(letters.length < Math.min(MAX_CLOUDS, letters.length + distractorCount)){
+        const c = sample(alphabet);
+        if(!req.has(c)) letters.push(c);
+      }
+
+      // shuffle
+      for (let i = letters.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [letters[i], letters[j]] = [letters[j], letters[i]];
+      }
+      return letters;
+    }
+
+    function spawnClouds(){
+      elSky.innerHTML = '';
+      const letters = generateLetters();
+      const rows = 4; // virtual rows for varied paths
+      letters.forEach((ch, idx) => {
+        const cloud = document.createElement('button');
+        cloud.className = 'cloud';
+        cloud.setAttribute('aria-label', `Letter ${ch.toUpperCase()}`);
+        cloud.style.top = `${rand(5, 65)}%`;
+        cloud.style.setProperty('--dur', `${rand(8, 14)}s`);
+        cloud.style.setProperty('--dur2', `${rand(14, 24)}s`);
+        cloud.style.animationDelay = `${rand(-10, 0)}s`;
+
+        const span = document.createElement('span');
+        span.className = 'letter';
+        span.textContent = ch;
+        cloud.appendChild(span);
+
+        cloud.addEventListener('click', () => onPick(cloud, ch));
+        elSky.appendChild(cloud);
+      });
+    }
+
+    function nextEmptyIndex(){ return filled.findIndex(v => v === ''); }
+
+    function onPick(el, ch){
+      const idx = nextEmptyIndex();
+      if (idx === -1) return; // already full
+      const want = targetWord[idx];
+      if (ch === want){
+        filled[idx] = ch;
+        renderFilled();
+        el.classList.add('used');
+        el.setAttribute('aria-disabled','true');
+        speak(`${ch.toUpperCase()} correct`);
+        tick();
+        if (filled.join('') === targetWord){
+          celebrate();
+        }
+      } else {
+        el.classList.add('bad');
+        setTimeout(()=> el.classList.remove('bad'), 260);
+        showToast('Try a different letter');
+        buzz();
+      }
+    }
+
+    function renderFilled(){
+      const children = [...elSlots.children];
+      children.forEach((slot, i) => {
+        slot.textContent = filled[i] ? filled[i] : '';
+      });
+    }
+
+    function showToast(msg){
+      elToast.textContent = msg;
+      elToast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => elToast.classList.remove('show'), 1200);
+    }
+
+    function celebrate(){
+      showToast('Well done!');
+      confettiBurst();
+      speak(`${targetWord.toUpperCase()} complete!`);
+    }
+
+    function resetWord(){
+      filled = Array(targetWord.length).fill('');
+      renderFilled();
+      spawnClouds();
+      showToast('Reset');
+    }
+
+    function nextWord(){
+      pickWord();
+      setupTarget();
+      spawnClouds();
+      showToast('New word');
+    }
+
+    // --- Simple sounds (no assets) ---
+    let audioCtx;
+    function getCtx(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+    function tone(freq, time=0.08){
+      const ctx = getCtx();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.value = 0.001; g.gain.setTargetAtTime(0.08, ctx.currentTime, 0.005);
+      o.connect(g).connect(ctx.destination); o.start();
+      setTimeout(()=>{ g.gain.setTargetAtTime(0.00001, ctx.currentTime, 0.02); o.stop(ctx.currentTime+0.05); }, time*1000);
+    }
+    function tick(){ tone(760, 0.09); }
+    function buzz(){ tone(180, 0.12); }
+
+    // --- Confetti ---
+    function confettiBurst(){
+      elConfetti.innerHTML = '';
+      const n = 80;
+      for (let i=0;i<n;i++){
+        const piece = document.createElement('i');
+        piece.style.left = `${Math.random()*100}%`;
+        piece.style.top = `-10vh`;
+        piece.style.animationDuration = `${rand(0.8, 1.8)}s`;
+        piece.style.opacity = `${rand(0.6,1)}`;
+        elConfetti.appendChild(piece);
+      }
+      setTimeout(()=> elConfetti.innerHTML = '', 2000);
+    }
+
+    function speak(msg){ elLive.textContent = msg; }
+
+    // Buttons
+    document.getElementById('btn-reset').addEventListener('click', resetWord);
+    document.getElementById('btn-next').addEventListener('click', nextWord);
+
+    // Keyboard support (mainly for desktop use)
+    window.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase();
+      if (/^[a-z]$/.test(key)){
+        // simulate clicking the closest matching unused cloud in viewport
+        const clouds = [...document.querySelectorAll('.cloud:not(.used) .letter')];
+        const candidate = clouds.find(el => el.textContent === key);
+        if (candidate) candidate.parentElement.click();
+      } else if (e.key === 'Backspace'){
+        const last = filled.lastIndexOf('');
+        const idx = last === -1 ? filled.length - 1 : Math.max(0, last - 1);
+        if (filled[idx]){
+          filled[idx] = '';
+          renderFilled();
+          showToast('Removed');
+        }
+      }
+    });
+
+    // Init
+    nextWord();
+  </script>
+</body>
+</html>
